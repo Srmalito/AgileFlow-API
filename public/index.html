@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AgileFlow Kanban</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f5f7; margin: 0; padding: 20px; color: #172b4d; }
+        h1 { text-align: center; color: #0052cc; }
+        .board { display: flex; gap: 20px; justify-content: center; margin-top: 30px; }
+        .column { background: #ebecf0; border-radius: 8px; width: 300px; padding: 15px; min-height: 400px; }
+        .column h3 { margin-top: 0; font-size: 16px; text-transform: uppercase; color: #5e6c84; }
+        .card { background: white; border-radius: 6px; padding: 12px; margin-bottom: 10px; box-shadow: 0 1px 2px rgba(9,30,66,0.25); cursor: pointer; transition: transform 0.2s; }
+        .card:hover { transform: translateY(-2px); box-shadow: 0 2px 4px rgba(9,30,66,0.25); }
+        .card strong { display: block; margin-bottom: 5px; }
+        .card p { margin: 0; font-size: 14px; color: #5e6c84; }
+        .form-container { text-align: center; margin-top: 20px; }
+        input, button { padding: 10px; margin: 5px; border-radius: 4px; border: 1px solid #dfe1e6; }
+        button { background-color: #0052cc; color: white; border: none; cursor: pointer; font-weight: bold; }
+        button:hover { background-color: #0047b3; }
+        .actions { margin-top: 10px; display: flex; gap: 5px; }
+        .actions button { padding: 5px 10px; font-size: 12px; background-color: #f4f5f7; color: #172b4d; border: 1px solid #dfe1e6; }
+        .actions button:hover { background-color: #ebecf0; }
+    </style>
+</head>
+<body>
+
+    <h1>🚀 AgileFlow Kanban Board</h1>
+    
+    <div class="form-container">
+        <input type="text" id="taskTitle" placeholder="Título de la tarea..." required>
+        <input type="text" id="taskDesc" placeholder="Descripción...">
+        <button onclick="createTask()">+ Crear Tarea</button>
+    </div>
+
+    <div class="board">
+        <div class="column" id="col-todo">
+            <h3>📋 To Do</h3>
+            <div id="todo-list"></div>
+        </div>
+        <div class="column" id="col-progress">
+            <h3>⏳ In Progress</h3>
+            <div id="progress-list"></div>
+        </div>
+        <div class="column" id="col-done">
+            <h3>✅ Done</h3>
+            <div id="done-list"></div>
+        </div>
+    </div>
+
+    <script>
+        async function fetchTasks() {
+            const res = await fetch('/tasks');
+            const tasks = await res.json();
+            
+            document.getElementById('todo-list').innerHTML = '';
+            document.getElementById('progress-list').innerHTML = '';
+            document.getElementById('done-list').innerHTML = '';
+
+            tasks.forEach(task => {
+                const card = document.createElement('div');
+                card.className = 'card';
+                
+                let actionButtons = '';
+                if(task.status === 'To Do') {
+                    actionButtons = `<button onclick="updateStatus(${task.id}, 'In Progress')">Mover a In Progress ➡️</button>`;
+                } else if(task.status === 'In Progress') {
+                    actionButtons = `<button onclick="updateStatus(${task.id}, 'Done')">Mover a Done ✅</button>`;
+                }
+
+                card.innerHTML = `
+                    <strong>${task.title}</strong>
+                    <p>${task.description || ''}</p>
+                    <div class="actions">${actionButtons}</div>
+                `;
+
+                if(task.status === 'To Do') document.getElementById('todo-list').appendChild(card);
+                if(task.status === 'In Progress') document.getElementById('progress-list').appendChild(card);
+                if(task.status === 'Done') document.getElementById('done-list').appendChild(card);
+            });
+        }
+
+        async function createTask() {
+            const title = document.getElementById('taskTitle').value;
+            const description = document.getElementById('taskDesc').value;
+            if(!title) return alert("El título es obligatorio");
+
+            await fetch('/tasks', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ title, description })
+            });
+
+            document.getElementById('taskTitle').value = '';
+            document.getElementById('taskDesc').value = '';
+            fetchTasks();
+        }
+
+        async function updateStatus(id, status) {
+            await fetch(`/tasks/${id}/status`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ status })
+            });
+            fetchTasks();
+        }
+
+        // Cargar tareas al inicio
+        fetchTasks();
+    </script>
+</body>
+</html>
